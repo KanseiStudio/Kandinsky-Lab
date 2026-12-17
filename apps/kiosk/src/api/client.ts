@@ -21,6 +21,33 @@ function apiBase() {
   return configurato || window.location.origin;
 }
 
+export type DemoMode = { demo: boolean; minutes: number };
+
+/**
+ * Chiede al server se questa è l'anteprima dimostrativa.
+ *
+ * Qualunque risposta anomala vale "non è una demo": l'app di sala non ha
+ * questo endpoint e il suo server interno risponde con la pagina HTML, che
+ * qui non deve mai trasformarsi in un blocco dell'esperienza.
+ */
+export async function fetchDemoMode(): Promise<DemoMode> {
+  const off: DemoMode = { demo: false, minutes: 0 };
+  if (!store.config.server.enabled) return off;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(`${apiBase()}/api/demo`, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!res.ok) return off;
+    const body = (await res.json()) as Partial<DemoMode>;
+    const minutes = Number(body.minutes);
+    if (body.demo !== true || !(minutes > 0)) return off;
+    return { demo: true, minutes };
+  } catch {
+    return off;
+  }
+}
+
 export async function submitArtwork(payload: ArtworkSubmission): Promise<"sent" | "queued" | "local"> {
   if (!store.config.server.enabled) {
     // Anteprima statica: nessun server a cui consegnare. L'opera non viene

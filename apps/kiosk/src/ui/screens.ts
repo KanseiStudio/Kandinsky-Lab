@@ -177,3 +177,41 @@ export function idleWarning(root: HTMLElement, seconds: number, onStay: () => vo
   el.querySelector<HTMLButtonElement>("#stay")!.onclick = onStay;
   return mount(root, el);
 }
+
+/**
+ * Demo: al tocco di "Invia l'opera" spieghiamo che la spedizione non esiste
+ * in questa versione. Parla all'adulto, che è chi ha scritto l'indirizzo.
+ */
+export function demoEmailNotice(root: HTMLElement, onOk: () => void): Cleanup {
+  const el = document.createElement("div");
+  el.className = "modal";
+  el.innerHTML = `
+    <div class="modal__card">
+      <h2>Questa è una demo</h2>
+      <p class="modal__tip" style="font-size:26px;color:var(--ink)">
+        L'invio dell'opera per e-mail sarà disponibile solo nella versione acquistata
+        di Kandinsky Lab.</p>
+      <p class="modal__tip">Il tuo indirizzo non è stato salvato né inviato a nessuno.</p>
+      <button class="btn btn--primary btn--xl" id="ok">Ho capito</button>
+    </div>
+  `;
+  el.querySelector<HTMLButtonElement>("#ok")!.onclick = onOk;
+  return mount(root, el);
+}
+
+/**
+ * Demo scaduta. Copre tutto e non ha pulsanti: la pagina resta ferma qui.
+ * Ricaricarla riapre la demo da capo, ed è voluto: serve a far provare,
+ * non a impedire.
+ */
+export function demoExpired(root: HTMLElement): Cleanup {
+  const el = document.createElement("section");
+  el.className = "screen demo-expired";
+  el.innerHTML = `
+    <h1>Il tempo è finito</h1>
+    <p>Grazie per aver provato Kandinsky Lab! Questa era solo una demo temporanea.</p>
+    <p style="font-size:24px">Per portare l'atelier completo nel tuo museo o nella tua scuola,
+       contatta Kansei Studio.</p>
+  `;
+  return mount(root, el);
+}

@@ -23,6 +23,16 @@ const db = openDb(join(DATA_DIR, "kandinsky.db"));
 
 const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 
+/**
+ * Modalità demo per l'anteprima pubblica.
+ *
+ * Due effetti: nessuna e-mail parte (l'indirizzo non viene nemmeno salvato)
+ * e la pagina scade dopo DEMO_MINUTES minuti. Spenta per default: l'app di
+ * sala non legge questa variabile e continua a spedire senza scadenza.
+ */
+const DEMO_MODE = process.env.DEMO_MODE === "true";
+const DEMO_MINUTES = Math.max(1, Number(process.env.DEMO_MINUTES ?? 10) || 10);
+
 const mailer = createMailer({
   host: process.env.SMTP_HOST ?? "localhost",
   port: Number(process.env.SMTP_PORT ?? 587),
@@ -98,7 +108,9 @@ app.post("/api/artworks", async (req, res) => {
     console.warn("[api] payload rifiutato:", JSON.stringify(parsed.error.issues).slice(0, 400));
     return res.status(400).json({ error: "payload non valido", issues: parsed.error.issues });
   }
-  const a = parsed.data;
+  // In demo l'indirizzo si scarta qui, prima di toccare il disco: il chiosco
+  // non lo manda già, ma un client vecchio in cache potrebbe farlo.
+  const a = DEMO_MODE ? { ...parsed.data, email: undefined, consent: undefined } : parsed.data;
   console.log(
     `[api] opera ${a.sessionId} — titolo "${a.title}", ` +
       `e-mail ${a.email ? "presente" : "assente"}, ${a.placements.length} forme`,
@@ -177,6 +189,14 @@ app.get("/api/queue", (_req, res) => {
   res.json({ pending: rows.length, items: rows });
 });
 
+/**
+ * Il chiosco chiede qui se è una demo. Sta dietro il controllo d'accesso come
+ * il resto: chi è entrato col link d'invito ha già il cookie.
+ */
+app.get("/api/demo", (_req, res) => {
+  res.json({ demo: DEMO_MODE, minutes: DEMO_MINUTES });
+});
+
 /** Stato di sala per il monitoraggio: quante opere, quante in coda, quante fallite. */
 app.get("/api/health", (_req, res) => {
   // Deve restare leggero e non fallire mai: Render lo interroga di continuo
@@ -242,7 +262,9 @@ app.use((err: any, _req: any, res: any, _next: any) => {
 app.listen(PORT, HOST, () => {
   console.log(`[server] Kandinsky Lab in ascolto su ${HOST}:${PORT}`);
 
-  if (!smtpConfigured) {
+  if (DEMO_MODE) {
+    console.log(`[server] modalità demo: nessuna e-mail, la pagina scade dopo ${DEMO_MINUTES} minuti`);
+  } else if (!smtpConfigured) {
     // In sviluppo è la condizione normale. Le opere vengono comunque
     // salvate su disco e accodate: si riprendono quando l'SMTP arriva.
     console.warn("[server] SMTP non configurato: le opere restano in coda, nessun invio.");

@@ -31,7 +31,7 @@ import { renderToolPanel } from "./ui/palette";
 import { renderElementTray } from "./ui/tray";
 import { showDidacticCard, dismiss as dismissCard } from "./ui/didacticCard";
 import * as screens from "./ui/screens";
-import { lastOutboxError, startOutboxWorker, submitArtwork } from "./api/client";
+import { fetchDemoMode, lastOutboxError, startOutboxWorker, submitArtwork } from "./api/client";
 import { AudioEngine } from "./audio/engine";
 import { Composer } from "./audio/composer";
 import { PaintVoice } from "./audio/paintVoice";
@@ -46,6 +46,7 @@ async function boot() {
   const content = await loadContent();
   const palette = content.palettes.palettes.find((p) => p.id === content.config.paletteId)!;
   store.init(content.config, palette);
+  const demo = await fetchDemoMode();
 
   const frame = document.getElementById("frame") as HTMLDivElement;
   const stageHost = document.getElementById("stage-host") as HTMLDivElement;
@@ -335,7 +336,14 @@ async function boot() {
     show(() =>
       screens.emailScreen(
         uiRoot,
-        (email) => void deliver(email),
+        (email) => {
+          if (!demo.demo) return void deliver(email);
+          // In demo l'indirizzo si ferma qui: non arriva né all'outbox né al server.
+          const close = screens.demoEmailNotice(uiRoot, () => {
+            close();
+            void deliver(undefined);
+          });
+        },
         () => void deliver(undefined),
       ),
     );
@@ -392,7 +400,8 @@ async function boot() {
     });
 
     store.setScreen("thanks");
-    show(() => screens.thanksScreen(uiRoot, result, () => restart()));
+    // In demo "sent" vuol dire solo "archiviata": promettere una mail sarebbe falso.
+    show(() => screens.thanksScreen(uiRoot, demo.demo ? "local" : result, () => restart()));
   }
 
   function restart() {
@@ -416,6 +425,21 @@ async function boot() {
 
   startOutboxWorker();
   goToWelcome();
+
+  // --- Scadenza della demo ---------------------------------------------------
+  // Si conta dall'apertura della pagina, non dal tap su "Inizia": chi la lascia
+  // aperta sulla schermata di benvenuto sta comunque usando la demo.
+  if (demo.demo) {
+    window.setTimeout(() => {
+      idle.stop();
+      dismissIdle?.();
+      dismissIdle = null;
+      sequencer.stop();
+      composer.clear();
+      audio.silence();
+      screens.demoExpired(uiRoot);
+    }, demo.minutes * 60_000);
+  }
 
   if (content.config.debug) {
     (window as any).__kandinsky = { canvas, store, content, restart, audio, composer, sequencer,

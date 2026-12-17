@@ -54,6 +54,20 @@ controllo `/api/health` resta sempre aperto: i servizi di hosting lo
 interrogano senza credenziali e altrimenti riavviano l'applicazione in
 continuazione credendola guasta.
 
+### Modalità demo
+
+Per l'anteprima pubblica, sempre nel pannello del servizio:
+
+```bash
+DEMO_MODE=true      # nessuna e-mail: al tocco di "Invia l'opera" compare un avviso
+DEMO_MINUTES=10     # dopo quanti minuti dall'apertura la pagina scade
+```
+
+L'indirizzo scritto non lascia il browser e il server lo scarterebbe comunque.
+Alla scadenza la musica si ferma e una schermata spiega che si tratta di una
+demo temporanea; ricaricando la pagina si riparte da capo. L'app di sala non
+legge queste variabili e continua a spedire senza scadenza.
+
 ## 2. Compilare
 
 ```bash
