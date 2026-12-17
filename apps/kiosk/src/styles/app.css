@@ -399,6 +399,10 @@ html, body {
 .key--wide { width: 180px; }
 .key:active { background: var(--cadmium); }
 
+/* Sopra tutto, anche sopra il fantasma trascinato: dopo la scadenza della
+   demo nessun tocco deve raggiungere la tela. */
+.demo-expired { z-index: 1000; }
+
 .idle-warning {
   position: absolute;
   inset: 0;
