@@ -144,8 +144,10 @@ non devono essere introdotti.
 e `packages/content`: stessa origine, quindi `server.baseUrl` in configurazione
 va lasciato vuoto e il client usa `window.location.origin`.
 
-`APP_PASSWORD` attiva l'autenticazione di base su tutto tranne `/api/health`,
+`APP_INVITE_KEY` (link `/?invito=<chiave>`, che lascia un cookie) e
+`APP_PASSWORD` (autenticazione di base) proteggono tutto tranne `/api/health`,
 che deve restare aperto o i servizi di hosting riavviano l'applicazione in ciclo.
+Il controllo sta in `apps/server/src/auth.ts`.
 
 **Niente API del browser che richiedano contesto sicuro senza fallback.**
 `crypto.randomUUID` non esiste su `http://` fuori da localhost: è il motivo per

@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { existsSync } from "node:fs";
-import { basicAuth } from "./auth";
+import { accessGate } from "./auth";
 import { randomUUID } from "node:crypto";
 import { writeFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -43,18 +43,34 @@ app.set("trust proxy", 1);
 app.use(cors({ origin: true }));
 
 /**
- * Protezione con password.
+ * Accesso riservato: link d'invito e/o password.
  *
- * Attiva solo se APP_PASSWORD è valorizzata: in sviluppo si lascia vuota e
- * non dà fastidio, in sala il chiosco gira in locale e non serve. Esiste
- * per la fase di prova su indirizzo pubblico.
+ * Attivo solo se almeno una fra APP_INVITE_KEY e APP_PASSWORD è valorizzata:
+ * in sviluppo si lasciano vuote e non danno fastidio, in sala il chiosco gira
+ * in locale e non serve. Esiste per la fase di prova su indirizzo pubblico.
+ * Dettagli in auth.ts.
  */
+const APP_INVITE_KEY = process.env.APP_INVITE_KEY ?? "";
 const APP_PASSWORD = process.env.APP_PASSWORD ?? "";
-if (APP_PASSWORD) {
-  app.use(basicAuth(process.env.APP_USER ?? "kandinsky", APP_PASSWORD));
-  console.log("[server] accesso protetto da password");
+if (APP_INVITE_KEY || APP_PASSWORD) {
+  app.use(
+    accessGate({
+      inviteKey: APP_INVITE_KEY,
+      user: process.env.APP_USER ?? "kandinsky",
+      password: APP_PASSWORD,
+    }),
+  );
+  if (APP_INVITE_KEY) {
+    console.log("[server] accesso con link d'invito attivo (?invito=...)");
+    // Una chiave corta si indovina per tentativi: il link non ha limiti di
+    // prove come avrebbe una pagina di login.
+    if (APP_INVITE_KEY.length < 20) {
+      console.warn("[server] APP_INVITE_KEY è corta: usarne una di almeno 20 caratteri casuali.");
+    }
+  }
+  if (APP_PASSWORD) console.log("[server] accesso con password attivo");
 } else {
-  console.warn("[server] APP_PASSWORD non impostata: l'applicazione è pubblica.");
+  console.warn("[server] né APP_INVITE_KEY né APP_PASSWORD impostate: l'applicazione è pubblica.");
 }
 // I PNG full-res arrivano in base64, che gonfia del 33%. A pixelRatio 3 una
 // tela 1240x816 diventa 3720x2448: con molte campiture piene si superano
