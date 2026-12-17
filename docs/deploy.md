@@ -17,22 +17,42 @@ browser ──HTTPS──▶ Node (Express)
                    └─ /api/*       opere, coda, partiture
 ```
 
-## 1. Password
+## 1. Accesso: link d'invito o password
 
-In `apps/server/.env`:
+Due modi, attivabili insieme o separatamente in `apps/server/.env` (o nel
+pannello del servizio di hosting):
 
 ```bash
+# Link d'invito: un clic e si entra, senza login
+APP_INVITE_KEY=una-chiave-casuale-di-almeno-venti-caratteri
+
+# Password con il dialogo del browser
 APP_USER=kandinsky
 APP_PASSWORD=scegli-una-password-lunga
 ```
 
-Se `APP_PASSWORD` è vuota il server parte comunque, ma **senza protezione** e
-lo dice a console. Il controllo `/api/health` resta sempre aperto: i servizi di
-hosting lo interrogano senza credenziali e altrimenti riavviano l'applicazione
-in continuazione credendola guasta.
+**Link d'invito.** Il link da mandare è
+`https://<indirizzo>/?invito=<APP_INVITE_KEY>`. Chi lo apre entra subito: il
+server lascia un cookie valido novanta giorni e ricarica la pagina senza la
+chiave nell'indirizzo. Chi arriva senza link vede "Accesso riservato" (oppure
+il dialogo della password, se anche `APP_PASSWORD` è impostata). Per revocare
+tutti i link inviati basta cambiare la chiave e riavviare.
 
-Per cambiare password basta modificare la variabile e riavviare. Chi era già
-entrato resta dentro finché non chiude il browser.
+Per generare una chiave adatta, in PowerShell:
+
+```powershell
+-join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+```
+
+**Password.** Il browser chiede utente e password al primo accesso. Per
+cambiarla basta modificare la variabile e riavviare. Chi era già entrato resta
+dentro finché non chiude il browser.
+
+Se entrambe sono vuote il server parte comunque, ma **senza protezione** e lo
+dice a console. In ogni caso le risposte portano `X-Robots-Tag: noindex`, e il
+controllo `/api/health` resta sempre aperto: i servizi di hosting lo
+interrogano senza credenziali e altrimenti riavviano l'applicazione in
+continuazione credendola guasta.
 
 ## 2. Compilare
 
@@ -72,13 +92,18 @@ Controllare che `apps/server/.env` **non** finisca nel commit: è già in
    Render trova `render.yaml` e propone il servizio già configurato.
 2. Chiede le due variabili marcate `sync: false`, che non stanno nel
    repository per ovvie ragioni:
-   - `APP_PASSWORD` — la password d'accesso all'anteprima
+   - `APP_PASSWORD` — la password d'accesso all'anteprima (vuota se si usa
+     solo il link d'invito)
    - `SMTP_PASS` — la password della casella di posta
+
+   Per il link d'invito, aggiungere a mano nella scheda **Environment** del
+   servizio la variabile `APP_INVITE_KEY`.
 3. **Apply**. La prima build richiede qualche minuto: scarica le dipendenze,
    compila l'esperienza e il server.
 
-L'indirizzo sarà `https://kandinsky-lab.onrender.com` o simile. Il browser
-chiederà utente e password al primo accesso.
+L'indirizzo sarà `https://kandinsky-lab.onrender.com` o simile. Con il link
+d'invito si entra da `https://kandinsky-lab.onrender.com/?invito=<chiave>`;
+con la password il browser chiederà utente e password al primo accesso.
 
 ### Il disco non è opzionale
 
