@@ -57,8 +57,14 @@ export function accessGate({ inviteKey, user, password }: AccessOptions): Reques
     if (req.path === "/api/health") return next();
 
     if (inviteKey) {
-      const url = new URL(req.originalUrl, "http://localhost");
-      const offered = url.searchParams.get(QUERY_PARAM);
+      // Percorso e parametri si separano a mano invece di passare da
+      // new URL(): un indirizzo come "//?invito=..." (doppia barra, facile
+      // da ottenere incollando il link) verrebbe letto come un nome di
+      // dominio e farebbe fallire la richiesta con "Invalid URL".
+      const raw = req.originalUrl;
+      const queryAt = raw.indexOf("?");
+      const params = new URLSearchParams(queryAt === -1 ? "" : raw.slice(queryAt + 1));
+      const offered = params.get(QUERY_PARAM);
 
       if (offered !== null && safeEqual(offered, inviteKey)) {
         res.cookie(COOKIE_NAME, token, {
@@ -74,8 +80,12 @@ export function accessGate({ inviteKey, user, password }: AccessOptions): Reques
         // da un indirizzo pulito e un'eventuale condivisione dello schermo
         // non mostra il link d'invito.
         if (req.method === "GET") {
-          url.searchParams.delete(QUERY_PARAM);
-          return res.redirect(302, url.pathname + url.search);
+          params.delete(QUERY_PARAM);
+          // Le barre iniziali si riducono a una: "//qualcosa" come
+          // destinazione di un rinvio porterebbe il browser su un altro sito.
+          const path = "/" + (queryAt === -1 ? raw : raw.slice(0, queryAt)).replace(/^\/+/, "");
+          const rest = params.toString();
+          return res.redirect(302, rest ? `${path}?${rest}` : path);
         }
         return next();
       }
