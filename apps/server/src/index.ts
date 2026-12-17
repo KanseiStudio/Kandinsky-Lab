@@ -234,8 +234,9 @@ app.use((err: any, _req: any, res: any, _next: any) => {
   const tooLarge = err?.type === "entity.too.large";
   console.error(`[api] errore: ${err?.message}`);
   res.status(tooLarge ? 413 : 500).json({
+    // Il messaggio tecnico resta nel registro del server: mostrato a chi
+    // visita rivelerebbe dettagli interni senza aiutarlo in nulla.
     error: tooLarge ? "immagine troppo grande" : "errore interno",
-    detail: String(err?.message ?? "").slice(0, 200),
   });
 });
 
